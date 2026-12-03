@@ -195,11 +195,12 @@ data:
         },
         {
           "datasource": {"type": "prometheus", "uid": "prometheus"},
-          "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+          "description": "Number of medicore-app endpoints successfully scraped by Prometheus; this approximates active app pods.",
+          "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
           "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
           "id": 2,
-          "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))", "legendFormat": "p95", "refId": "A"}],
-          "title": "HTTP latency p95",
+          "targets": [{"expr": "sum(up{job=\"medicore-app\"})", "legendFormat": "scraped app pods", "refId": "A"}],
+          "title": "Active app pods (scraped)",
           "type": "timeseries"
         },
         {
@@ -207,17 +208,18 @@ data:
           "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
           "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
           "id": 3,
-          "targets": [{"expr": "process_resident_memory_bytes", "legendFormat": "resident memory", "refId": "A"}],
+          "targets": [{"expr": "process_resident_memory_bytes", "legendFormat": "{{instance}}", "refId": "A"}],
           "title": "Application memory",
           "type": "timeseries"
         },
         {
           "datasource": {"type": "prometheus", "uid": "prometheus"},
-          "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+          "description": "CPU time used by each Node.js process as a percentage of one CPU core. HPA uses container CPU metrics from Metrics Server separately.",
+          "fieldConfig": {"defaults": {"min": 0, "unit": "percent"}, "overrides": []},
           "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
-          "id": 4,
-          "targets": [{"expr": "sum by (status_code) (rate(http_requests_total[5m]))", "legendFormat": "{{status_code}}", "refId": "A"}],
-          "title": "Requests by status code",
+          "id": 5,
+          "targets": [{"expr": "sum by (instance) (rate(process_cpu_seconds_total{job=\"medicore-app\"}[1m])) * 100", "legendFormat": "{{instance}}", "refId": "A"}],
+          "title": "Node.js process CPU usage",
           "type": "timeseries"
         }
       ],
