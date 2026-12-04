@@ -53,6 +53,8 @@ data:
           - source_labels: [__meta_kubernetes_endpoint_port_name]
             action: keep
             regex: http
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
       - job_name: prometheus
         static_configs:
           - targets: ["localhost:9090"]
@@ -199,8 +201,8 @@ data:
           "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
           "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
           "id": 2,
-          "targets": [{"expr": "sum(up{job=\"medicore-app\"})", "legendFormat": "scraped app pods", "refId": "A"}],
-          "title": "Active app pods (scraped)",
+          "targets": [{"expr": "sum(up{job=\"medicore-app\", pod!=\"\"})", "legendFormat": "active pods", "refId": "A"}],
+          "title": "Active app pods",
           "type": "timeseries"
         },
         {
@@ -208,7 +210,7 @@ data:
           "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
           "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
           "id": 3,
-          "targets": [{"expr": "process_resident_memory_bytes", "legendFormat": "{{instance}}", "refId": "A"}],
+          "targets": [{"expr": "process_resident_memory_bytes{job=\"medicore-app\", pod!=\"\"}", "legendFormat": "{{pod}}", "refId": "A"}],
           "title": "Application memory",
           "type": "timeseries"
         },
@@ -217,8 +219,8 @@ data:
           "description": "CPU time used by each Node.js process as a percentage of one CPU core. HPA uses container CPU metrics from Metrics Server separately.",
           "fieldConfig": {"defaults": {"min": 0, "unit": "percent"}, "overrides": []},
           "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
-          "id": 5,
-          "targets": [{"expr": "sum by (instance) (rate(process_cpu_seconds_total{job=\"medicore-app\"}[1m])) * 100", "legendFormat": "{{instance}}", "refId": "A"}],
+          "id": 4,
+          "targets": [{"expr": "sum by (pod) (rate(process_cpu_seconds_total{job=\"medicore-app\", pod!=\"\"}[1m])) * 100", "legendFormat": "{{pod}}", "refId": "A"}],
           "title": "Node.js process CPU usage",
           "type": "timeseries"
         }

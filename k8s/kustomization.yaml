@@ -6,3 +6,4 @@ resources:
   - app.yaml
   - hpa.yaml
   - monitoring.yaml
+# The Metrics Server patch targets kube-system and is applied separately.

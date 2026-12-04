@@ -9,88 +9,9 @@ MongoDB tetap berjalan sebagai container terpisah.
 
 ## Prasyarat
 
-- Docker Desktop atau Docker Engine yang sedang berjalan.
-- PowerShell untuk contoh command di bawah.
-- Port `5000` dan `27017` tersedia di komputer lokal.
-
-Periksa instalasi Docker:
-
-```powershell
-docker version
-docker compose version
-```
-
-## Menjalankan dengan Docker Compose
-
-File `docker-compose.yml` mendefinisikan service, network, volume, port, dan
-environment variable. Service aplikasi menggunakan image Docker Hub sesuai
-`DOCKERHUB_USERNAME` dan `APP_VERSION`.
-
-Salin template environment:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Isi `.env` dengan tag dan secret yang digunakan:
-
-```text
-DOCKERHUB_USERNAME=plankboard
-APP_VERSION=1.0.0
-MONGO_URI=mongodb://mongodb:27017/medicore
-PORT=5000
-JWT_SECRET=ganti-dengan-secret-lokal-yang-kuat
-```
-
-Pull image untuk seluruh service:
-
-```powershell
-docker compose pull
-```
-
-Jalankan seluruh service:
-
-```powershell
-docker compose up -d
-```
-
-Compose menjalankan `app`, `mongodb`, dan `os`. Periksa statusnya:
-
-```powershell
-docker compose ps
-```
-
-Buka aplikasi melalui:
-
-```text
-http://localhost:5000
-```
-
-Buat data awal:
-
-```powershell
-docker compose exec app npm run data
-```
-
-## Memperbarui App Saja
-
-Untuk mengganti image `app` tanpa menghentikan service `mongodb` dan `os`,
-ubah nilai `APP_VERSION` di `.env`, lalu jalankan perintah berikut:
-
-```powershell
-docker compose stop app
-docker compose rm -f app
-docker compose pull app
-docker compose create app
-docker compose start app
-```
-
-Nilai `APP_VERSION` pada `.env` menentukan versi image `app` yang digunakan
-oleh Docker Compose. Periksa status service setelah pembaruan:
-
-```powershell
-docker compose ps
-```
+- Docker Desktop dengan Kubernetes aktif.
+- `kubectl`, Docker CLI, dan PowerShell.
+- Koneksi internet untuk mengunduh image container.
 
 ## Deployment Kubernetes
 
@@ -112,7 +33,7 @@ untuk cluster development lokal):
 
 ```powershell
 kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.1/components.yaml
-kubectl patch deployment metrics-server --namespace kube-system --type=strategic --patch-file k8s/metrics-server-patch.yaml
+kubectl patch deployment metrics-server --namespace kube-system --type=strategic --patch-file k8s\cluster\metrics-server-patch.yaml
 kubectl rollout status deployment/metrics-server -n kube-system
 kubectl top nodes
 ```
@@ -145,14 +66,8 @@ kubectl rollout status deployment/medicore-app --namespace medicore
 kubectl get pods,services,hpa,pvc --namespace medicore
 ```
 
-Akses aplikasi dari terminal PowerShell yang tetap berjalan:
-
-```powershell
-kubectl port-forward --namespace medicore service/medicore-app 5000:5000
-```
-
-Buka `http://localhost:30500`. Untuk membuat data awal, jalankan pada terminal
-lain:
+Akses aplikasi melalui NodePort di `http://localhost:30500`. Untuk membuat data
+awal, jalankan pada terminal lain:
 
 ```powershell
 $pod = kubectl get pods --namespace medicore -l app=medicore-app -o jsonpath='{.items[0].metadata.name}'
@@ -225,7 +140,7 @@ Tahapan CI/CD:
 - Memvalidasi file workflow menggunakan `actionlint`.
 - Menginstal dependency, menjalankan test frontend dan backend, serta build
   frontend.
-- Memeriksa konfigurasi Docker Compose dan build Docker image.
+- Build Docker image aplikasi dari Dockerfile.
 - Saat terjadi push, login ke Docker Hub menggunakan GitHub Secrets, lalu build
   dan publish image MediCore dengan tag commit SHA dan tag versi.
 - Deploy ke Docker Desktop Kubernetes melalui self-hosted GitHub Actions runner
@@ -279,8 +194,6 @@ image atau source code yang sedang dijalankan.
 ├── backend/                  # REST API, model, route, dan seed data
 ├── frontend/                 # Source code dan build React
 ├── Dockerfile                # Multi-stage build frontend dan backend
-├── docker-compose.yml        # Definisi service Docker
-├── .env.example              # Template environment tanpa secret produksi
 └── .github/workflows/        # Workflow CI dan publish image
 ```
 
@@ -288,8 +201,11 @@ image atau source code yang sedang dijalankan.
 
 | Port | Fungsi |
 |---|---|
-| `5000` | Frontend production dan REST API MediCore |
-| `27017` | MongoDB |
+| `30500` | MediCore melalui Kubernetes NodePort |
+| `5000` | Port aplikasi di dalam cluster Kubernetes |
+| `3000` | Grafana melalui `kubectl port-forward` |
+| `9090` | Prometheus melalui `kubectl port-forward` |
+| `27017` | MongoDB internal di namespace `medicore` |
 
 
 # new
@@ -365,11 +281,12 @@ Seluruh manifest aplikasi berada di [k8s/](./k8s):
     `medicore`.
   - Menyediakan Grafana dengan penyimpanan `1Gi`, datasource Prometheus
     otomatis, dan dashboard `MediCore Overview`.
-  - Dashboard menampilkan request per detik, jumlah endpoint pod aplikasi yang
-    berhasil di-scrape, resident memory, dan penggunaan CPU proses Node.js.
+  - Dashboard menampilkan request per detik, jumlah pod aplikasi aktif,
+    resident memory, dan penggunaan CPU proses Node.js. Grafik CPU dan memori
+    memakai nama pod Kubernetes sebagai label.
 - [kustomization.yaml](./k8s/kustomization.yaml): menggabungkan manifest utama
   agar dapat diterapkan dengan `kubectl apply -k k8s`.
-- [metrics-server-patch.yaml](./k8s/metrics-server-patch.yaml): argumen
+- [cluster/metrics-server-patch.yaml](./k8s/cluster/metrics-server-patch.yaml): argumen
   kompatibilitas TLS kubelet untuk Metrics Server pada cluster Docker Desktop.
   Patch ini diterapkan terpisah karena Metrics Server berada di namespace
   sistem `kube-system`, bukan di manifest aplikasi.
@@ -383,8 +300,7 @@ Seluruh manifest aplikasi berada di [k8s/](./k8s):
 [.github/workflows/ci-cd.yml](./.github/workflows/ci-cd.yml) diperluas dengan:
 
 1. Validasi workflow menggunakan actionlint.
-2. Tes frontend dan backend, build frontend, validasi Docker Compose, dan build
-   image.
+2. Tes frontend dan backend, build frontend, dan build Docker image.
 3. Pada event push, menerbitkan image MediCore ke Docker Hub dengan tag commit
    SHA, tag branch bertanggal, atau tag versi semantik.
 4. Menjalankan job deploy pada runner berlabel `self-hosted`, `windows`, dan
@@ -411,7 +327,7 @@ membaca CPU. Untuk setup awal Docker Desktop, jalankan di PowerShell:
 ```powershell
 kubectl config use-context docker-desktop
 kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/v0.9.1/components.yaml
-kubectl patch deployment metrics-server --namespace kube-system --type=strategic --patch-file k8s/metrics-server-patch.yaml
+kubectl patch deployment metrics-server --namespace kube-system --type=strategic --patch-file k8s\cluster\metrics-server-patch.yaml
 kubectl rollout status deployment/metrics-server --namespace kube-system
 kubectl top nodes
 ```
@@ -454,11 +370,11 @@ kubectl top pods --namespace medicore -l app=medicore-app
 kubectl describe hpa medicore-app --namespace medicore
 ```
 
-Untuk memantau perubahan jumlah pod secara langsung, jalankan di terminal
-terpisah:
+Untuk memantau perubahan jumlah pod aplikasi, jalankan perintah ini di terminal
+terpisah dari pemantauan HPA:
 
 ```powershell
-kubectl get hpa,deploy,pods --namespace medicore --watch
+kubectl get pods --namespace medicore -l app=medicore-app --watch
 ```
 
 HPA menggunakan CPU, bukan `http_requests_total`, untuk menentukan jumlah pod.
@@ -476,7 +392,7 @@ setelah script selesai. Jika cleanup otomatis gagal, gunakan perintah berikut
 dengan ID akun uji yang dicetak script:
 
 ```powershell
-kubectl exec --namespace medicore mongodb-0 -- mongosh medicore --quiet --eval 'db.users.deleteMany({ email: { $regex: "^hpa-demo-<run-id>-" } })'
+kubectl exec --namespace medicore mongodb-0 -- mongosh medicore --quiet --eval 'db.users.deleteMany({ email: /^hpa-demo-<run-id>-/ })'
 ```
 
 Setelah beban dihentikan, HPA menunggu masa stabilisasi 300 detik sebelum
@@ -522,9 +438,10 @@ sum(process_resident_memory_bytes{job="medicore-app"}) / 1024 / 1024
 sum by (instance) (rate(process_cpu_seconds_total{job="medicore-app"}[1m])) * 100
 ```
 
-Grafik **Active app pods (scraped)** menghitung endpoint aplikasi yang berhasil
-di-scrape Prometheus; nilainya menjadi perkiraan jumlah pod aplikasi aktif, bukan
-replica yang diinginkan HPA.
+Grafik **Active app pods** menghitung pod aplikasi yang berhasil di-scrape
+Prometheus; nilainya merupakan jumlah pod aktif yang terpantau, bukan replica
+yang diinginkan HPA. Grafik CPU dan memori menampilkan nama pod lengkap, yang
+dihasilkan Deployment Kubernetes dan dapat berubah saat pod diganti.
 
 Panel CPU Grafana menampilkan CPU yang digunakan proses Node.js per pod.
 Persentasenya terhadap satu core, bukan persentase request CPU Kubernetes.

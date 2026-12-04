@@ -93,7 +93,7 @@ try {
   }
 
   if ($jobs.Count -gt 0) {
-    $cleanupQuery = 'db.users.deleteMany({ email: { $regex: "^' + $emailPrefix + '" } })'
+    $cleanupQuery = 'db.users.deleteMany({ email: /^' + $emailPrefix + '/ })'
     & kubectl exec --namespace medicore mongodb-0 -- mongosh medicore --quiet --eval $cleanupQuery
     if ($LASTEXITCODE -ne 0) {
       $cleanupFailed = $true

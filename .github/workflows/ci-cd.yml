@@ -57,13 +57,6 @@ jobs:
           JWT_SECRET: ci-test-secret
         run: npm test
 
-      - name: Validate Docker Compose configuration
-        env:
-          DOCKERHUB_USERNAME: medicore-ci
-          APP_VERSION: ci
-          JWT_SECRET: ci-test-secret
-        run: docker compose config --quiet
-
       - name: Build Docker image
         run: docker build --tag medicore:ci .
 

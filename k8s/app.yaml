@@ -20,10 +20,6 @@ spec:
     metadata:
       labels:
         app: medicore-app
-      annotations:
-        prometheus.io/scrape: "true"
-        prometheus.io/path: /metrics
-        prometheus.io/port: "5000"
     spec:
       terminationGracePeriodSeconds: 30
       affinity:
