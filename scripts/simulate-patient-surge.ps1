@@ -3,8 +3,8 @@ param(
   [ValidateRange(10, 300)]
   [int]$DurationSeconds = 120,
 
-  [ValidateRange(1, 10)]
-  [int]$Concurrency = 10,
+  [ValidateRange(1, 20)]
+  [int]$Concurrency = 20,
 
   [ValidateRange(1, 100)]
   [int]$MaxRequestsPerWorker = 60

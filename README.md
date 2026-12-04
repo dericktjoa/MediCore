@@ -386,18 +386,24 @@ repository di terminal lain:
 .\scripts\simulate-patient-surge.ps1
 ```
 
-Script mengirim pendaftaran pasien dummy dengan concurrency terbatas ke
-`http://localhost:30500`. Akun uji diberi email unik dan dibersihkan otomatis
-setelah script selesai. Jika cleanup otomatis gagal, gunakan perintah berikut
-dengan ID akun uji yang dicetak script:
+Script mensimulasikan pendaftaran pasien melalui `POST /api/signup` pada
+`http://localhost:30500`. Secara default, 20 worker berjalan bersamaan selama
+maksimal 120 detik. Setiap worker mengirim hingga 60 request, sehingga jumlah
+maksimum adalah 1.200 request. Setiap request memakai data pasien dummy dengan
+email unik. Beban ini dapat meningkatkan penggunaan CPU aplikasi dan database,
+tetapi HPA hanya menambah pod jika metrik CPU melewati targetnya.
+
+Setelah simulasi, script menampilkan jumlah request yang berhasil dan gagal,
+lalu menghapus akun uji dari MongoDB. Jika cleanup otomatis gagal, gunakan
+perintah berikut dengan ID akun uji yang dicetak script:
 
 ```powershell
 kubectl exec --namespace medicore mongodb-0 -- mongosh medicore --quiet --eval 'db.users.deleteMany({ email: /^hpa-demo-<run-id>-/ })'
 ```
 
-Setelah beban dihentikan, HPA menunggu masa stabilisasi 300 detik sebelum
-menurunkan jumlah replica. Periksa deployment untuk membandingkan jumlah pod
-yang siap dengan nilai target HPA:
+Setelah beban berhenti, HPA menerapkan jendela stabilisasi scale-down selama
+300 detik, sehingga jumlah pod dapat tetap tinggi sementara. Periksa
+Deployment dan HPA untuk melihat jumlah pod yang siap dan target CPU:
 
 ```powershell
 kubectl get deployment medicore-app --namespace medicore
